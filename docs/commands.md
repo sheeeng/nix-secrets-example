@@ -1,4 +1,4 @@
-# Git
+# Commands
 
 ```console
 $ stat --format "%A %a %n" /etc/ssh/ssh_host_ed25519_key*
