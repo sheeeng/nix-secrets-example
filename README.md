@@ -34,7 +34,7 @@ nix-shell --packages ssh-to-age --run 'cat ~/.ssh/id_ed25519.pub | ssh-to-age'
 - Find the public key of an `age` key for current machine.
 
 ```shell
-nix-shell --packages ssh-to-age --run 'sudo cat /etc/ssh/ssh_host_ed25519_key.pub | ssh-to-age'
+nix-shell --packages ssh-to-age --run 'sudo cat /etc/ssh/ssh_host_ed25519.pub | ssh-to-age'
 ```
 
 - Edit the secrets file.
