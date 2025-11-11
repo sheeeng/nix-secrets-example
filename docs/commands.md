@@ -51,7 +51,16 @@ sudo ssh-keygen -t ed25519 -f /etc/ssh/ssh_host_ed25519
 On **Machine 1**, get the age public key:
 
 ```shell
-nix-shell -p ssh-to-age --run 'sudo cat /etc/ssh/ssh_host_ed25519.pub | ssh-to-age'
+export NIX_PATH=nixpkgs=channel:nixpkgs-unstable
+nix-shell --packages ssh-to-age --run 'sudo cat /etc/ssh/ssh_host_ed25519.pub | ssh-to-age'
+```
+
+```shell
+nix shell nixpkgs#ssh-to-age --command sh -c "sudo cat /etc/ssh/ssh_host_ed25519.pub | ssh-to-age"
+```
+
+```shell
+nix shell nixpkgs#ssh-to-age --command sh -c "cat ~/.ssh/id_ed25519.pub | ssh-to-age"
 ```
 
 This outputs something like: `age1w8t8clnl3jrgt7k3avhqec03gsgq7xz3kdjye8sftg59x0qm7gcqgv66wc`
@@ -59,7 +68,11 @@ This outputs something like: `age1w8t8clnl3jrgt7k3avhqec03gsgq7xz3kdjye8sftg59x0
 On **Machine 2**, get the age public key:
 
 ```shell
-nix-shell -p ssh-to-age --run 'sudo cat /etc/ssh/ssh_host_ed25519.pub | ssh-to-age'
+nix shell nixpkgs#ssh-to-age --command sh -c "sudo cat /etc/ssh/ssh_host_ed25519.pub | ssh-to-age"
+```
+
+```shell
+nix shell nixpkgs#ssh-to-age --command sh -c "cat ~/.ssh/id_ed25519.pub | ssh-to-age"
 ```
 
 This outputs something like: `age1m0kmjgwc30rhkfavuw5qnqv9km9r3npagl0ethsjte82qmqtx4esh3zwyl`
@@ -69,7 +82,7 @@ This outputs something like: `age1m0kmjgwc30rhkfavuw5qnqv9km9r3npagl0ethsjte82qm
 Create a `.sops.yaml` file in the root of your repository with both machine keys:
 
 ```yaml
-# .sops.yaml
+# .sops.yamlC02ZV797MD6R
 keys:
   - &machine1 age1w8t8clnl3jrgt7k3avhqec03gsgq7xz3kdjye8sftg59x0qm7gcqgv66wc
   - &machine2 age1m0kmjgwc30rhkfavuw5qnqv9km9r3npagl0ethsjte82qmqtx4esh3zwyl
@@ -105,6 +118,10 @@ After updating `.sops.yaml`, you need to update the existing `common.yaml` file 
 nix-shell -p sops --run "SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt sops updatekeys secrets/common.yaml"
 ```
 
+```shell
+nix shell nixpkgs#sops --command sh -c "SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt sops updatekeys secrets/common.yaml"
+```
+
 #### Step 5: Verify the Keys
 
 Check that both keys are present in the encrypted file:
@@ -135,7 +152,7 @@ SOPS_AGE_KEY_FILE=/etc/ssh/ssh_host_ed25519 \
   "sops --decrypt secrets/common.yaml"
 ```
 
-#### Important Notes:
+#### Important Notes
 
 1. **User Keys**: You should also include your personal age key (converted from `~/.ssh/id_ed25519`) so you can edit secrets from your development machine.
 
