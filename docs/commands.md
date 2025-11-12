@@ -1,5 +1,7 @@
 # Commands
 
+## File Statistics about SSH Key Pairs
+
 ```console
 $ stat --format "%A %a %n" /etc/ssh/ssh_host_ed25519*
 -rw------- 600 /etc/ssh/ssh_host_ed25519
@@ -10,6 +12,8 @@ $ stat --format "%A %a %n" ~/.ssh/id_ed25519*
 -rw-r--r-- 644 ~/.ssh/id_ed25519.pub
 ```
 
+## Generate SSH Key Pair for Host
+
 ```shell
 ssh-keygen \
     -o -a 100 \
@@ -18,8 +22,10 @@ ssh-keygen \
     -C "$(id --user --name)@$(hostname --short)"
 ```
 
+## Generate SSH Key Pair for User
+
 ```shell
-ssh-keygen \
+sudo ssh-keygen \
     -o -a 100 \
     -t ed25519 \
     -f /etc/ssh/ssh_host_ed25519 \
@@ -30,21 +36,31 @@ ssh-keygen \
 
 ### Setting up sops-nix with Multiple Machines
 
-When you have multiple machines (e.g., `machine1` and `machine2`) that need to decrypt the same `common.yaml` file, you need to add both machines' SSH host keys as recipients in the sops configuration.
+When you have multiple machines (e.g., `ExampleMachineOne` and `ExampleMachineTwo`) that need to decrypt the same `common.yaml` file, you need to add both machines' SSH host keys as recipients in the sops configuration.
 
 #### Step 1: Generate SSH Host Keys on Each Machine
 
-On **Machine 1**:
+On **ExampleMachineOne**:
 
 ```shell
-sudo ssh-keygen -t ed25519 -f /etc/ssh/ssh_host_ed25519
+sudo ssh-keygen \
+    -o -a 100 \
+    -t ed25519 \
+    -f /etc/ssh/ssh_host_ed25519 \
+    -C "$(hostname --short)"
 ```
 
-On **Machine 2**:
+On **ExampleMachineTwo**:
 
 ```shell
-sudo ssh-keygen -t ed25519 -f /etc/ssh/ssh_host_ed25519
+sudo ssh-keygen \
+    -o -a 100 \
+    -t ed25519 \
+    -f /etc/ssh/ssh_host_ed25519 \
+    -C "$(hostname --short)"
 ```
+
+#### Optional: Check SOPS Version
 
 ```shell
 NIX_PATH=nixpkgs=channel:nixpkgs-unstable \
@@ -53,85 +69,119 @@ NIX_PATH=nixpkgs=channel:nixpkgs-unstable \
   --run 'sops --check-for-updates --version; ssh-to-age -version'
 ```
 
-#### Step 2: Convert SSH Host Keys to Age Public Keys
+#### Step 2: Convert SSH Host Key Pair to Age Keys
 
-On **Machine 1**, get the age public key:
+On **ExampleMachineOne**, get the age public key:
 
 ```shell
-NIX_PATH=nixpkgs=channel:nixpkgs-unstable \
+NIX_PATH='nixpkgs=channel:nixpkgs-unstable' \
   nix-shell \
   --packages ssh-to-age \
   --run 'sudo cat /etc/ssh/ssh_host_ed25519.pub | ssh-to-age'
+
+nix shell nixpkgs#ssh-to-age \
+  --command sh -c "sudo cat /etc/ssh/ssh_host_ed25519.pub | ssh-to-age"
 ```
 
 ```shell
-nix shell nixpkgs#ssh-to-age --command sh -c "sudo cat /etc/ssh/ssh_host_ed25519.pub | ssh-to-age"
+NIX_PATH='nixpkgs=channel:nixpkgs-unstable' \
+  nix-shell \
+  --packages ssh-to-age \
+  --run 'cat ~/.ssh/id_ed25519.pub | ssh-to-age'
+
+nix shell nixpkgs#ssh-to-age \
+  --command sh -c "cat ~/.ssh/id_ed25519.pub | ssh-to-age"
+```
+
+On **ExampleMachineOne**, get the age private key:
+
+```shell
+NIX_PATH='nixpkgs=channel:nixpkgs-unstable' \
+  nix-shell \
+  --packages ssh-to-age \
+  --run "ssh-to-age -private-key -i /etc/ssh/ssh_host_ed25519 | sudo tee /etc/sops/age/keys.txt"
+
+nix shell nixpkgs#ssh-to-age \
+  --command sh -c "ssh-to-age -private-key -i /etc/ssh/ssh_host_ed25519 | sudo tee /etc/sops/age/keys.txt"
 ```
 
 ```shell
-nix shell nixpkgs#ssh-to-age --command sh -c "cat ~/.ssh/id_ed25519.pub | ssh-to-age"
+NIX_PATH='nixpkgs=channel:nixpkgs-unstable' \
+  nix-shell \
+  --packages ssh-to-age \
+  --run "ssh-to-age -private-key -i ~/.ssh/id_ed25519 | tee ~/.config/sops/age/keys.txt"
+
+nix shell nixpkgs#ssh-to-age \
+  --command sh -c "ssh-to-age -private-key -i ~/.ssh/id_ed25519 | tee ~/.config/sops/age/keys.txt"
 ```
 
 This outputs something like: `age1w8t8clnl3jrgt7k3avhqec03gsgq7xz3kdjye8sftg59x0qm7gcqgv66wc`
 
-On **Machine 2**, get the age public key:
+On **ExampleMachineTwo**, get the age public key.
 
 ```shell
-nix shell nixpkgs#ssh-to-age --command sh -c "sudo cat /etc/ssh/ssh_host_ed25519.pub | ssh-to-age"
+nix shell nixpkgs#ssh-to-age \
+  --command sh -c "sudo cat /etc/ssh/ssh_host_ed25519.pub | ssh-to-age"
 ```
 
 ```shell
-nix shell nixpkgs#ssh-to-age --command sh -c "cat ~/.ssh/id_ed25519.pub | ssh-to-age"
+nix shell nixpkgs#ssh-to-age \
+  --command sh -c "cat ~/.ssh/id_ed25519.pub | ssh-to-age"
 ```
 
 This outputs something like: `age1m0kmjgwc30rhkfavuw5qnqv9km9r3npagl0ethsjte82qmqtx4esh3zwyl`
 
-#### Step 3: Create `.sops.yaml` Configuration
+#### Step 3: Configure `.sops.yaml` File
 
-Create a `.sops.yaml` file in the root of your repository with both machine keys:
+Configure `.sops.yaml` file in the root of your repository with both machine keys.
 
 ```yaml
-# .sops.yaml
 keys:
-  - &machine1 age1w8t8clnl3jrgt7k3avhqec03gsgq7xz3kdjye8sftg59x0qm7gcqgv66wc
-  - &machine2 age1m0kmjgwc30rhkfavuw5qnqv9km9r3npagl0ethsjte82qmqtx4esh3zwyl
-  - &user1 age1youruserkey1234567890abcdefghijklmnopqrstuvwxyz123456
+  users:
+    - &userone_examplemachineone age1zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
+    - &usertwo_examplemachinetwo age1zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
+  hosts:
+    - &examplemachineone age1zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
+    - &examplemachinetwo age1zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 
 creation_rules:
   - path_regex: secrets/common.yaml$
     key_groups:
       - age:
-          - *machine1
-          - *machine2
-          - *user1
-  - path_regex: secrets/machine1-specific.yaml$
+          - *examplemachineone
+          - *examplemachinetwo
+          - *userone_examplemachineone
+          - *usertwo_examplemachinetwo
+  - path_regex: secrets/hosts/examplemachineone.yaml$
     key_groups:
       - age:
-          - *machine1
-          - *user1
-  - path_regex: secrets/machine2-specific.yaml$
+          - *examplemachineone
+          - *userone_examplemachineone
+  - path_regex: secrets/hosts/examplemachinetwo.yaml$
     key_groups:
       - age:
-          - *machine2
-          - *user1
+          - *examplemachinetwo
+          - *usertwo_examplemachinetwo
 ```
 
 **Note**: Replace the `user1` age key with your actual user age key (from `~/.config/sops/age/keys.txt`).
 
-#### Step 4: Re-encrypt Existing Secrets
+#### Step 4: Encrypt Existing Secrets with New Keys
 
-After updating `.sops.yaml`, you need to update the existing `common.yaml` file to include both machine keys:
+After updating `.sops.yaml`, update the existing `common.yaml` file to include both machine keys.
 
 ```shell
-# This will re-encrypt the file with all keys specified in .sops.yaml
-NIX_PATH=nixpkgs=channel:nixpkgs-unstable \
+# Encrypt the file again with all keys specified in .sops.yaml file.
+NIX_PATH='nixpkgs=channel:nixpkgs-unstable' \
+  SOPS_AGE_KEY_FILE="${HOME}/.config/sops/age/keys.txt" \
   nix-shell \
   --packages sops \
-  --run "SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt sops updatekeys secrets/common.yaml"
+  --run "sops updatekeys secrets/common.yaml"
 ```
 
 ```shell
-nix shell nixpkgs#sops --command sh -c "SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt sops updatekeys secrets/common.yaml"
+SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt \
+  nix shell nixpkgs#sops --command sh -c "sops updatekeys secrets/common.yaml"
 ```
 
 #### Step 5: Verify the Keys
@@ -139,30 +189,28 @@ nix shell nixpkgs#sops --command sh -c "SOPS_AGE_KEY_FILE=~/.config/sops/age/key
 Check that both keys are present in the encrypted file:
 
 ```shell
-grep -A 20 "sops:" secrets/common.yaml
+grep --after-context=20 "sops:" secrets/common.yaml
 ```
 
 You should see both `age` recipients listed with their encrypted file blocks.
 
 #### Step 6: Test Decryption on Each Machine
 
-On **Machine 1**:
+On **ExampleMachineOne**:
 
 ```shell
-# Using the host key
-NIX_PATH=nixpkgs=channel:nixpkgs-unstable \
-  SOPS_AGE_KEY_FILE=/etc/ssh/ssh_host_ed25519 \
+NIX_PATH='nixpkgs=channel:nixpkgs-unstable' \
+  SOPS_AGE_KEY_FILE="${HOME}/.config/sops/age/keys.txt" \
   nix-shell \
   --packages sops ssh-to-age \
   --run "sops --decrypt secrets/common.yaml"
 ```
 
-On **Machine 2**:
+On **ExampleMachineTwo**:
 
 ```shell
-# Using the host key
-NIX_PATH=nixpkgs=channel:nixpkgs-unstable \
-  SOPS_AGE_KEY_FILE=/etc/ssh/ssh_host_ed25519 \
+NIX_PATH='nixpkgs=channel:nixpkgs-unstable' \
+  SOPS_AGE_KEY_FILE=/etc/sops/age/keys.txt \
   nix-shell \
   --packages sops ssh-to-age \
   --run "sops --decrypt secrets/common.yaml"
@@ -176,7 +224,7 @@ NIX_PATH=nixpkgs=channel:nixpkgs-unstable \
 
 3. **Updating Keys**: If you add a new machine later, update `.sops.yaml` and run `sops updatekeys` on all affected secret files.
 
-4. **Machine-Specific Secrets**: Use separate secret files (like `machine1-specific.yaml`) for secrets that should only be accessible to specific machines.
+4. **Machine-Specific Secrets**: Use separate secret files (like `examplemachineone-specific.yaml`) for secrets that should only be accessible to specific machines.
 
 5. **Security**: Never commit unencrypted secrets or private keys to your repository. The `.sops.yaml` file contains only public keys, which is safe to commit.
 
