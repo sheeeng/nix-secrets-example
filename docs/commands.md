@@ -46,13 +46,22 @@ On **Machine 2**:
 sudo ssh-keygen -t ed25519 -f /etc/ssh/ssh_host_ed25519
 ```
 
+```shell
+NIX_PATH=nixpkgs=channel:nixpkgs-unstable \
+  nix-shell \
+  --packages sops ssh-to-age \
+  --run 'sops --check-for-updates --version; ssh-to-age -version'
+```
+
 #### Step 2: Convert SSH Host Keys to Age Public Keys
 
 On **Machine 1**, get the age public key:
 
 ```shell
-export NIX_PATH=nixpkgs=channel:nixpkgs-unstable
-nix-shell --packages ssh-to-age --run 'sudo cat /etc/ssh/ssh_host_ed25519.pub | ssh-to-age'
+NIX_PATH=nixpkgs=channel:nixpkgs-unstable \
+  nix-shell \
+  --packages ssh-to-age \
+  --run 'sudo cat /etc/ssh/ssh_host_ed25519.pub | ssh-to-age'
 ```
 
 ```shell
@@ -82,7 +91,7 @@ This outputs something like: `age1m0kmjgwc30rhkfavuw5qnqv9km9r3npagl0ethsjte82qm
 Create a `.sops.yaml` file in the root of your repository with both machine keys:
 
 ```yaml
-# .sops.yamlC02ZV797MD6R
+# .sops.yaml
 keys:
   - &machine1 age1w8t8clnl3jrgt7k3avhqec03gsgq7xz3kdjye8sftg59x0qm7gcqgv66wc
   - &machine2 age1m0kmjgwc30rhkfavuw5qnqv9km9r3npagl0ethsjte82qmqtx4esh3zwyl
@@ -115,7 +124,10 @@ After updating `.sops.yaml`, you need to update the existing `common.yaml` file 
 
 ```shell
 # This will re-encrypt the file with all keys specified in .sops.yaml
-nix-shell -p sops --run "SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt sops updatekeys secrets/common.yaml"
+NIX_PATH=nixpkgs=channel:nixpkgs-unstable \
+  nix-shell \
+  --packages sops \
+  --run "SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt sops updatekeys secrets/common.yaml"
 ```
 
 ```shell
@@ -138,18 +150,22 @@ On **Machine 1**:
 
 ```shell
 # Using the host key
-SOPS_AGE_KEY_FILE=/etc/ssh/ssh_host_ed25519 \
-  nix-shell -p sops ssh-to-age --run \
-  "sops --decrypt secrets/common.yaml"
+NIX_PATH=nixpkgs=channel:nixpkgs-unstable \
+  SOPS_AGE_KEY_FILE=/etc/ssh/ssh_host_ed25519 \
+  nix-shell \
+  --packages sops ssh-to-age \
+  --run "sops --decrypt secrets/common.yaml"
 ```
 
 On **Machine 2**:
 
 ```shell
 # Using the host key
-SOPS_AGE_KEY_FILE=/etc/ssh/ssh_host_ed25519 \
-  nix-shell -p sops ssh-to-age --run \
-  "sops --decrypt secrets/common.yaml"
+NIX_PATH=nixpkgs=channel:nixpkgs-unstable \
+  SOPS_AGE_KEY_FILE=/etc/ssh/ssh_host_ed25519 \
+  nix-shell \
+  --packages sops ssh-to-age \
+  --run "sops --decrypt secrets/common.yaml"
 ```
 
 #### Important Notes
