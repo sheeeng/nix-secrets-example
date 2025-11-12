@@ -33,10 +33,10 @@ fi
 NIX_PATH='nixpkgs=channel:nixpkgs-unstable' \
   nix-shell \
   --packages ssh-to-age \
-  --run 'sudo cat /etc/ssh/ssh_host_ed25519.pub | ssh-to-age'
+  --run 'sudo cat /etc/ssh/ssh_host_ed25519_key.pub | ssh-to-age'
 
 nix shell nixpkgs#ssh-to-age \
-  --command sh -c "sudo cat /etc/ssh/ssh_host_ed25519.pub | ssh-to-age"
+  --command sh -c "sudo cat /etc/ssh/ssh_host_ed25519_key.pub | ssh-to-age"
 
 # ----------------------------------------------------------------------
 
@@ -53,10 +53,10 @@ nix shell nixpkgs#ssh-to-age \
 NIX_PATH='nixpkgs=channel:nixpkgs-unstable' \
   nix-shell \
   --packages ssh-to-age \
-  --run "sudo ssh-to-age -private-key -i /etc/ssh/ssh_host_ed25519 | sudo tee /etc/sops/age/keys.txt"
+  --run "sudo ssh-to-age -private-key -i /etc/ssh/ssh_host_ed25519_key | sudo tee /etc/sops/age/keys.txt"
 
 nix shell nixpkgs#ssh-to-age \
-  --command sh -c "sudo ssh-to-age -private-key -i /etc/ssh/ssh_host_ed25519 | sudo tee /etc/sops/age/keys.txt"
+  --command sh -c "sudo ssh-to-age -private-key -i /etc/ssh/ssh_host_ed25519_key | sudo tee /etc/sops/age/keys.txt"
 
 # ----------------------------------------------------------------------
 
